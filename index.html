@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Carnes Rastreadas – CR_AGRO Consultoria</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #1a3c2b;
+    --gold:  #c9a84c;
+    --cream: #f5f0e8;
+  }
+  html, body { height: 100%; font-family: 'DM Sans', sans-serif; background: var(--green); }
+
+  /* HEADER */
+  header {
+    background: var(--green);
+    color: var(--cream);
+    padding: 14px 20px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-bottom: 2px solid var(--gold);
+    position: relative;
+    z-index: 1000;
+  }
+  .header-tag {
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 500;
+  }
+  .header-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--cream);
+    line-height: 1.2;
+  }
+  .header-sub {
+    font-size: 11px;
+    color: rgba(245,240,232,0.5);
+    letter-spacing: 0.04em;
+  }
+  .badge-count {
+    position: absolute;
+    right: 16px; top: 50%; transform: translateY(-50%);
+    background: var(--gold);
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.03em;
+  }
+
+  /* MAP */
+  #map {
+    height: calc(100vh - 72px - 52px);
+    width: 100%;
+    z-index: 1;
+  }
+
+  /* BOTTOM TABS */
+  .tabs {
+    height: 52px;
+    background: var(--green);
+    display: flex;
+    border-top: 1px solid rgba(201,168,76,0.3);
+  }
+  .tab {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px;
+    color: rgba(245,240,232,0.45);
+    cursor: pointer;
+    transition: color 0.2s;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: none; border: none;
+  }
+  .tab.active { color: var(--gold); }
+  .tab svg { width: 18px; height: 18px; }
+
+  /* LISTA DRAWER */
+  .drawer {
+    position: fixed;
+    bottom: 52px; left: 0; right: 0;
+    background: var(--green);
+    border-top: 2px solid var(--gold);
+    max-height: 65vh;
+    overflow-y: auto;
+    transform: translateY(100%);
+    transition: transform 0.35s cubic-bezier(.22,1,.36,1);
+    z-index: 500;
+  }
+  .drawer.open { transform: translateY(0); }
+  .drawer-inner { padding: 16px; }
+  .cat-label {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    padding: 12px 0 6px;
+    border-bottom: 1px solid rgba(201,168,76,0.2);
+    margin-bottom: 4px;
+  }
+  .place-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(245,240,232,0.06);
+    cursor: pointer;
+  }
+  .place-item:active { opacity: 0.7; }
+  .place-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .place-info { flex: 1; }
+  .place-name { font-size: 13px; color: var(--cream); font-weight: 400; }
+  .place-addr { font-size: 11px; color: rgba(245,240,232,0.4); margin-top: 1px; }
+  .place-arrow { color: rgba(201,168,76,0.5); font-size: 14px; }
+
+  /* POPUP personalizado */
+  .leaflet-popup-content-wrapper {
+    background: var(--green);
+    border: 1px solid var(--gold);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    color: var(--cream);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .leaflet-popup-tip { background: var(--green); }
+  .leaflet-popup-content { margin: 14px 16px; }
+  .popup-cat {
+    font-size: 8px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 4px;
+  }
+  .popup-name { font-size: 14px; font-weight: 500; color: var(--cream); margin-bottom: 4px; }
+  .popup-addr { font-size: 11px; color: rgba(245,240,232,0.55); margin-bottom: 10px; line-height: 1.4; }
+  .popup-btn {
+    display: inline-block;
+    background: var(--gold);
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    text-decoration: none;
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="header-tag">CR_AGRO Consultoria</span>
+  <h1 class="header-title">Carnes Rastreadas & Certificadas</h1>
+  <span class="header-sub">Estabelecimentos parceiros · Curitiba e região</span>
+  <span class="badge-count" id="badge">18 locais</span>
+</header>
+
+<div id="map"></div>
+
+<div class="drawer" id="drawer">
+  <div class="drawer-inner" id="drawerContent"></div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" id="tabMapa" onclick="showMapa()">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503-10.498 4.875 2.812M9.003 3.502 4.125 6.313m0 0V18.75l5.25-2.625m-5.25 2.625 5.25-2.625m0 0 5.25 2.625m0-15-5.25 2.625"/></svg>
+    Mapa
+  </button>
+  <button class="tab" id="tabLista" onclick="showLista()">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h7.5M8.25 12h7.5m-7.5 5.25H15"/></svg>
+    Lista
+  </button>
+</div>
+
+<script>
+const CATEGORIAS = {
+  restaurante: { label: "Restaurantes", color: "#c9a84c" },
+  acougue:     { label: "Açougues",     color: "#e07b39" },
+  embutido:    { label: "Embutidos & Charcutaria", color: "#7eb87e" },
+};
+
+const places = [
+  // RESTAURANTES
+  { nome: "Cantina do Délio", endereco: "R. Itupava, 1094 – Alto da XV, Curitiba", lat: -25.4228, lng: -49.2494, cat: "restaurante", gmaps: "https://maps.google.com/?cid=ChIJF-N-EDbk3JQRxIdQ5RBj6iI" },
+  { nome: "Cantina do Délio Batel", endereco: "R. Teixeira Coelho, 255 – Batel, Curitiba", lat: -25.4401, lng: -49.2874, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJg8Yacn3j3JQRPylPzvUpQgY" },
+  { nome: "Matteo Special Burgers", endereco: "R. Dep. Carneiro de Campos, 325 – Hugo Lange, Curitiba", lat: -25.4162, lng: -49.2457, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJb6UbT4jl3JQRvcZuCaIYF_A" },
+  { nome: "Ruedo Parrilla", endereco: "Alameda Augusto Stellfeld, 1061 – Centro, Curitiba", lat: -25.4320, lng: -49.2840, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJJcALANbl3JQR4K2N-ScJCq0" },
+  { nome: "Marcondes Cozinha Autoral", endereco: "R. Recife, 220 – Cabral, Curitiba", lat: -25.4108, lng: -49.2517, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJhf-huMLl3JQRCvZ8jXITrSo" },
+  { nome: "Mercearia do Português", endereco: "R. Chile, 2041 – Rebouças, Curitiba", lat: -25.4520, lng: -49.2683, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJ3diz04vk3JQRT20TJLiXoIQ" },
+  { nome: "Restaurante Maria Eugênia", endereco: "R. Cap. Antônio Pedri, 408 – Santa Felicidade, Curitiba", lat: -25.4081, lng: -49.3199, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJiWgN3xnh3JQRiCbH4cHfw38" },
+  { nome: "Terra Madre Ristorante", endereco: "R. Des. Otávio do Amaral, 515 – Bigorrilho, Curitiba", lat: -25.4322, lng: -49.2939, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJvas69PHj3JQRYaf2eShrKUc" },
+  { nome: "Jun Sakamoto Casual", endereco: "Park Shopping Barigui – Mossunguê, Curitiba", lat: -25.4338, lng: -49.3157, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJGZAuSwDj3JQRDVH5T9C0_Bw" },
+  { nome: "Romeo Cucina", endereco: "Av. Vicente Machado, 975 – Batel, Curitiba", lat: -25.4370, lng: -49.2858, cat: "restaurante", gmaps: "https://www.google.com/maps/place/?q=place_id:ChIJe3aZ7wbj3JQRybBBWC8dnEc" },
+  { nome: "Pato Osteria", endereco: "R. XV de Novembro, 2916 – Cristo Rei, Curitiba", lat: -25.4155, lng: -49.2335, cat: "restaurante", gmaps: "https://maps.google.com/?q=Pato+Osteria+Curitiba" },
+  { nome: "Social Grill", endereco: "R. Estados Unidos, 269 – Bacacheri, Curitiba", lat: -25.3978, lng: -49.2340, cat: "restaurante", gmaps: "https://maps.google.com/?q=Social+Grill+Bacacheri+Curitiba" },
+  // AÇOUGUES
+  { nome: "Defumados Ganchinho", endereco: "Estrada do Ganchinho, 4234 – Curitiba", lat: -25.5450, lng: -49.2350, cat: "acougue", gmaps: "https://maps.google.com/?q=Defumados+Ganchinho+Curitiba" },
+  { nome: "Taurinos Organic's", endereco: "R. da Paz, 608 – Mercado Municipal, Curitiba", lat: -25.4280, lng: -49.2700, cat: "acougue", gmaps: "https://maps.google.com/?q=Taurinos+Organics+Curitiba" },
+  { nome: "CuritibaC​ôm", endereco: "R. Camões, 2233 – Cabral, Curitiba", lat: -25.4100, lng: -49.2530, cat: "acougue", gmaps: "https://maps.google.com/?q=CuritibaCom+Cabral+Curitiba" },
+  { nome: "Showroom da Carne", endereco: "Av. Visconde de Mauá, 860 – Ponta Grossa/PR", lat: -25.0945, lng: -50.1617, cat: "acougue", gmaps: "https://maps.google.com/?q=Showroom+da+Carne+Ponta+Grossa" },
+  // EMBUTIDOS
+  { nome: "Embutidos Sereia", endereco: "Estr. Sereia, 1272 – Rondinha, Campo Largo/PR", lat: -25.4590, lng: -49.5280, cat: "embutido", gmaps: "https://maps.google.com/?q=Embutidos+Sereia+Campo+Largo+PR" },
+  { nome: "Charcutaria Escorsim", endereco: "R. Lourenço José de Paula, 1894 – São José dos Pinhais/PR", lat: -25.5350, lng: -49.2080, cat: "embutido", gmaps: "https://maps.google.com/?q=Charcutaria+Escorsim+Sao+Jose+dos+Pinhais" },
+];
+
+// MAPA
+const map = L.map('map', { zoomControl: true }).setView([-25.4280, -49.2730], 12);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+
+// Ícone personalizado por categoria
+function makeIcon(color) {
+  return L.divIcon({
+    html: `<svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M14 0C6.268 0 0 6.268 0 14c0 9.333 14 22 14 22S28 23.333 28 14C28 6.268 21.732 0 14 0z" fill="${color}"/>
+      <circle cx="14" cy="14" r="6" fill="white" fill-opacity="0.9"/>
+    </svg>`,
+    iconSize: [28, 36],
+    iconAnchor: [14, 36],
+    popupAnchor: [0, -36],
+    className: ''
+  });
+}
+
+const markers = [];
+places.forEach((p, i) => {
+  const cat = CATEGORIAS[p.cat];
+  const icon = makeIcon(cat.color);
+  const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
+
+  m.bindPopup(`
+    <div class="popup-cat">${cat.label}</div>
+    <div class="popup-name">${p.nome}</div>
+    <div class="popup-addr">${p.endereco}</div>
+    <a class="popup-btn" href="${p.gmaps}" target="_blank">📍 Abrir no Maps</a>
+  `);
+
+  markers.push({ marker: m, place: p });
+});
+
+// Ajusta bounds para mostrar todos os pins de Curitiba
+const curitibaMarkers = markers.filter(m => m.place.cat !== 'acougue' || m.place.nome !== 'Showroom da Carne');
+const group = L.featureGroup(curitibaMarkers.map(m => m.marker));
+map.fitBounds(group.getBounds().pad(0.1));
+
+// LISTA
+function buildLista() {
+  const el = document.getElementById('drawerContent');
+  let html = '';
+  const cats = ['restaurante', 'acougue', 'embutido'];
+  cats.forEach(cat => {
+    const items = places.filter(p => p.cat === cat);
+    const catInfo = CATEGORIAS[cat];
+    html += `<div class="cat-label">${catInfo.label}</div>`;
+    items.forEach(p => {
+      html += `
+        <div class="place-item" onclick="goToPin(${p.lat},${p.lng})">
+          <div class="place-dot" style="background:${catInfo.color}"></div>
+          <div class="place-info">
+            <div class="place-name">${p.nome}</div>
+            <div class="place-addr">${p.endereco}</div>
+          </div>
+          <span class="place-arrow">›</span>
+        </div>`;
+    });
+  });
+  el.innerHTML = html;
+}
+buildLista();
+
+function goToPin(lat, lng) {
+  showMapa();
+  map.setView([lat, lng], 16, { animate: true });
+  const found = markers.find(m => m.place.lat === lat && m.place.lng === lng);
+  if (found) setTimeout(() => found.marker.openPopup(), 400);
+}
+
+function showMapa() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('tabMapa').classList.add('active');
+  document.getElementById('tabLista').classList.remove('active');
+  setTimeout(() => map.invalidateSize(), 350);
+}
+
+function showLista() {
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('tabLista').classList.add('active');
+  document.getElementById('tabMapa').classList.remove('active');
+}
+
+document.getElementById('badge').textContent = places.length + ' locais';
+</script>
+</body>
+</html>
